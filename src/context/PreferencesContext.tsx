@@ -1,40 +1,37 @@
 import {
-    createContext,
-    useCallback,
-    useContext,
-    useEffect,
-    useMemo,
-    useRef,
-    useState,
-    type ReactNode
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode
 } from 'react';
 
-import {
-    Appearance,
-    useColorScheme
-} from 'react-native';
+import { Appearance, Platform, useColorScheme } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
 
 import { useAuth } from './AuthContext';
 
 import {
-    getUserPreferences,
-    resetUserPreferences,
-    updateUserPreferences
+  getUserPreferences,
+  resetUserPreferences,
+  updateUserPreferences
 } from '../database/expensesdb';
 
 import {
-    DEFAULT_USER_PREFERENCES
+  DEFAULT_USER_PREFERENCES
 } from '../types/finance';
 
 import type {
-    UserPreferences,
-    UserPreferencesInput
+  UserPreferences,
+  UserPreferencesInput
 } from '../types/finance';
 
 import i18n, {
-    setAppLanguage
+  setAppLanguage
 } from '../locales/i18n';
 
 // ==========================================
@@ -720,25 +717,12 @@ export function PreferencesProvider({
     dark
       ? DARK_COLORS
       : LIGHT_COLORS;
-
-  // Apply theme to React Native screens.
-
-  useEffect(() => {
-
-    Appearance.setColorScheme(
-      theme === 'system'
-        ? 'unspecified'
-        : theme
-    );
-
-    return () => {
-      Appearance.setColorScheme(
-        'unspecified'
-      );
-    };
-
-  }, [theme]);
-
+// Apply theme to React Native screens.
+useEffect(() => {
+  if (Platform.OS !== 'web' && typeof Appearance.setColorScheme === 'function') {
+    Appearance.setColorScheme(theme === 'system' ? 'unspecified' : theme);
+  }
+}, [theme]);
   // ========================================
   // WEB THEME
   // ========================================
