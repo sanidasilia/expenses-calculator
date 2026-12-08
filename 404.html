@@ -25,16 +25,6 @@
     </style>
   <link rel="preload" href="/expenses-calculator/_expo/static/css/global-87fd0564cfa78f37afcb8d7603e15d75.css" as="style">
 <link rel="stylesheet" href="/expenses-calculator/_expo/static/css/global-87fd0564cfa78f37afcb8d7603e15d75.css">
-
-
-
-
-
-
-
-
-
-
 <meta name="theme-color" content="#0B1120">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -51,20 +41,62 @@
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <!-- The root element for your Expo app. -->
     <div id="root"></div>
-  <script src="/expenses-calculator/_expo/static/js/web/__expo-metro-runtime-bb21d83bfcba176144b133f9db5631d8.js" defer></script><script src="/expenses-calculator/_expo/static/js/web/__common-69c5d27487a6b058d477b3e0b9e0e166.js" defer></script><script src="/expenses-calculator/_expo/static/js/web/entry-f5c101846fe7071cbfb9e96e261d9b24.js" defer></script>
-
-
+  <script src="/expenses-calculator/_expo/static/js/web/__expo-metro-runtime-bb21d83bfcba176144b133f9db5631d8.js" defer></script><script src="/expenses-calculator/_expo/static/js/web/__common-7969f91b73b22b77cc6786f88db0fb46.js" defer></script><script src="/expenses-calculator/_expo/static/js/web/entry-52e73772a55fb3ed76cc6622cc382297.js" defer></script>
 
 <script id="pwa-registration">
 if ('serviceWorker' in navigator) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('/expenses-calculator/sw.js', {
-      scope: '/expenses-calculator/'
-    }).then(function (registration) {
-      console.log('PWA registered:', registration.scope);
-    }).catch(function (error) {
+  let refreshing = false;
+  let hadController = Boolean(navigator.serviceWorker.controller);
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    if (refreshing) return;
+    refreshing = true;
+    window.location.reload();
+  });
+
+  window.addEventListener('load', async () => {
+    try {
+      const reg = await navigator.serviceWorker.register('/expenses-calculator/sw.js', {
+        scope: '/expenses-calculator/',
+        updateViaCache: 'none'
+      });
+
+      const activateWaiting = () => {
+        if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      };
+
+      activateWaiting();
+
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          if (worker.state === 'installed') activateWaiting();
+        });
+      });
+
+      const checkUpdate = () => {
+        if (navigator.onLine) {
+          reg.update().then(activateWaiting).catch(() => {});
+        }
+      };
+
+      checkUpdate();
+      window.addEventListener('focus', checkUpdate);
+      window.addEventListener('pageshow', checkUpdate);
+      window.addEventListener('online', checkUpdate);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkUpdate();
+      });
+
+      console.log('PWA registered:', reg.scope);
+    } catch (error) {
       console.error('PWA registration failed:', error);
-    });
+    }
   });
 }
 </script>
