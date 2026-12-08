@@ -1,53 +1,53 @@
 import { getSessionUserId } from '../services/authSession';
 
 import {
-    DEFAULT_USER_PREFERENCES,
-    createEmptyFinancialSummary,
-    fromCents,
-    toCents
+  DEFAULT_USER_PREFERENCES,
+  createEmptyFinancialSummary,
+  fromCents,
+  toCents
 } from '../types/finance';
 
 import type {
-    BackupData,
-    Budget,
-    BudgetInput,
-    Category,
-    CategoryBudget,
-    CategoryBudgetInput,
-    CategoryId,
-    CategoryInput,
-    CustomCategory,
-    Expense,
-    FinancialSummary,
-    Income,
-    LocalUser,
-    RecurringExecutionResult,
-    RecurringTransaction,
-    RecurringTransactionInput,
-    SavingsContribution,
-    SavingsContributionInput,
-    SavingsGoal,
-    SavingsGoalInput,
-    Transaction,
-    TransactionFilters,
-    TransactionInput,
-    TransactionQueryResult,
-    TransactionType,
-    UserCredentials,
-    UserPreferences,
-    UserPreferencesInput,
-    WriteResult
+  BackupData,
+  Budget,
+  BudgetInput,
+  Category,
+  CategoryBudget,
+  CategoryBudgetInput,
+  CategoryId,
+  CategoryInput,
+  CustomCategory,
+  Expense,
+  FinancialSummary,
+  Income,
+  LocalUser,
+  RecurringExecutionResult,
+  RecurringTransaction,
+  RecurringTransactionInput,
+  SavingsContribution,
+  SavingsContributionInput,
+  SavingsGoal,
+  SavingsGoalInput,
+  Transaction,
+  TransactionFilters,
+  TransactionInput,
+  TransactionQueryResult,
+  TransactionType,
+  UserCredentials,
+  UserPreferences,
+  UserPreferencesInput,
+  WriteResult
 } from '../types/finance';
 
 import {
-    categoryNameExists,
-    findDefaultCategoryByName,
-    getDefaultCategoryById,
-    getSafeCategoryColor,
-    getSafeCategoryIcon,
-    mergeCategories,
-    normalizeCategoryName,
-    validateCategoryInput
+  categoryNameExists,
+  findDefaultCategoryByName,
+  getDefaultCategoryById,
+  getSafeCategoryColor,
+  getSafeCategoryIcon,
+  mergeCategories,
+  normalizeCategoryName,
+  validateCategoryInput
 } from '../constants/categories';
 
 export * from '../types/finance';
@@ -4384,4 +4384,55 @@ export async function restoreUserData(
       return result;
     }
   );
+}
+
+export async function getMonthlyBudgetOverview(
+  year: number, month: number
+): Promise<import('../types/finance').MonthlyBudgetOverview> {
+  const { startDate, endDate } = monthRange(year, month);
+  const [budget, categoryBudgets, transactions, categories] = await Promise.all([
+    getBudget(year, month),
+    getCategoryBudgets(year, month),
+    getTransactionsByDateRange(startDate, endDate),
+    getCategories('expense', true)
+  ]);
+  const expenses = transactions.filter(t => t.type === 'expense');
+  const totalSpent = expenses.reduce((sum, t) => sum + t.amountCents, 0);
+
+  function progress(b: Budget | CategoryBudget, spentCents: number): import('../types/finance').BudgetProgress {
+    const limit = fromCents(b.amountCents);
+    const spent = fromCents(spentCents);
+    const percentage = limit > 0 ? spent / limit * 100 : 0;
+    const warningPercentage = b.warningPercentage ?? 80;
+    return {
+      budgetId: b.id,
+      limit,
+      spent,
+      remaining: fromCents(b.amountCents - spentCents),
+      percentage,
+      warningPercentage,
+      exceeded: spentCents > b.amountCents,
+      status: spentCents > b.amountCents ? 'exceeded'
+        : spentCents === b.amountCents ? 'limit-reached'
+        : percentage >= warningPercentage ? 'warning' : 'safe'
+    };
+  }
+
+  return {
+    year,
+    month,
+    monthlyBudget: budget ? progress(budget, totalSpent) : null,
+    categoryBudgets: categoryBudgets.map(b => {
+      const category = categories.find(c => c.id === b.categoryId);
+      const items = expenses.filter(t => t.categoryId === b.categoryId);
+      const spent = items.reduce((sum, t) => sum + t.amountCents, 0);
+      return {
+        ...progress(b, spent),
+        categoryId: b.categoryId,
+        category: category?.name ?? items[0]?.category ?? b.categoryId,
+        icon: category?.icon ?? 'pricetag-outline',
+        color: category?.color ?? '#557CF5'
+      };
+    })
+  };
 }
